@@ -1,0 +1,803 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HACK ASS.EXE</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #000;
+            color: #00ff00;
+            font-family: 'Courier New', 'Consolas', monospace;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            cursor: default;
+            position: relative;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(0deg,
+                    rgba(0,0,0,0.1) 0px,
+                    rgba(0,0,0,0.1) 2px,
+                    transparent 2px,
+                    transparent 4px);
+            pointer-events: none;
+            z-index: 99;
+        }
+        .rec-dot {
+            position: fixed;
+            top: 16px;
+            right: 22px;
+            width: 12px;
+            height: 12px;
+            background: #f00;
+            border-radius: 50%;
+            z-index: 100;
+            box-shadow: 0 0 10px #f00;
+            animation: recBlink 1.2s infinite;
+        }
+        .rec-label {
+            position: fixed;
+            top: 13px;
+            right: 42px;
+            color: #f00;
+            font-size: 12px;
+            z-index: 100;
+            letter-spacing: 0.1em;
+            animation: recBlink 1.2s infinite;
+        }
+        @keyframes recBlink {
+            0%,100%{opacity:1}
+            50%{opacity:0.2}
+        }
+        .sys-bar {
+            position: fixed;
+            top: 13px;
+            left: 22px;
+            color: #0a0;
+            font-size: 11px;
+            z-index: 100;
+            letter-spacing: 0.05em;
+        }
+        .matrix-col {
+            position: fixed;
+            top: -100px;
+            color: #0a0;
+            font-size: 14px;
+            line-height: 1.3;
+            pointer-events: none;
+            z-index: 2;
+            white-space: nowrap;
+            animation: fall linear infinite;
+        }
+        @keyframes fall {
+            0%{transform:translateY(-120%)}
+            100%{transform:translateY(110vh)}
+        }
+        .status-panel {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            z-index: 100;
+            text-align: right;
+            font-size: 10px;
+            letter-spacing: 0.05em;
+            color: #0a0;
+            pointer-events: none;
+        }
+        .status-row{margin:3px 0}
+        .status-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px}
+        .status-dot.green{background:#0f0;box-shadow:0 0 4px #0f0}
+        .status-dot.yellow{background:#ff0;box-shadow:0 0 4px #ff0}
+        .log-panel {
+            position: fixed;
+            bottom: 22px;
+            left: 22px;
+            z-index: 100;
+            font-size: 10px;
+            letter-spacing: 0.04em;
+            color: #0a0;
+            pointer-events: none;
+        }
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 10;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.35s;
+        }
+        .overlay.active{opacity:1;pointer-events:all}
+
+        .tabs-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            display: none;
+            background: #050505;
+            border-bottom: 1px solid #0a0;
+            z-index: 50;
+            padding: 0 20px;
+            gap: 0;
+        }
+        .tab-btn {
+            padding: 12px 22px;
+            font-size: 15px;
+            font-family: inherit;
+            letter-spacing: 0.08em;
+            color: #0a0;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            transition: all 0.25s;
+            position: relative;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn:hover {
+            color: #0f0;
+            background: rgba(0,255,0,0.05);
+        }
+        .tab-btn.active {
+            color: #0f0;
+            border-bottom: 2px solid #0f0;
+            text-shadow: 0 0 6px rgba(0,255,0,0.5);
+        }
+        .tab-btn .badge {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            background: #f00;
+            border-radius: 50%;
+            margin-left: 6px;
+            animation: badgePulse 0.9s infinite;
+            box-shadow: 0 0 6px #f00;
+        }
+        @keyframes badgePulse {
+            0%,100%{opacity:1}
+            50%{opacity:0.2}
+        }
+
+        .content-area {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            bottom: 0;
+            overflow-y: auto;
+            padding: 20px 30px;
+            z-index: 5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .content-area.has-tabs {
+            top: 48px;
+            align-items: flex-start;
+        }
+        .content-area::-webkit-scrollbar{width:4px}
+        .content-area::-webkit-scrollbar-track{background:#000}
+        .content-area::-webkit-scrollbar-thumb{background:#0a0;border-radius:2px}
+
+        .plea {
+            font-size: clamp(20px,4vw,40px);
+            font-weight: bold;
+            letter-spacing: 0.15em;
+            margin-bottom: 8px;
+            text-shadow: 0 0 18px rgba(0,255,0,0.7);
+            text-align: center;
+            color: #00ff00;
+        }
+        .cipher-wrapper{text-align:center;margin:0 auto;max-width:80vw;width:700px}
+        .cipher {
+            font-size: clamp(16px,2.5vw,28px);
+            letter-spacing: 0.08em;
+            margin: 18px 0 8px;
+            color: #00ff00;
+            text-shadow: 0 0 6px rgba(0,255,0,0.3);
+            line-height: 1.6;
+            word-break: break-all;
+            background: rgba(0,255,0,0.02);
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(0,255,0,0.2);
+        }
+        .copy-btn {
+            display: inline-block;
+            margin-bottom: 16px;
+            padding: 6px 16px;
+            font-size: 12px;
+            font-family: inherit;
+            letter-spacing: 0.06em;
+            color: #00ff00;
+            background: transparent;
+            border: 1px solid #00ff00;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .copy-btn:hover{background:#00ff00;color:#000;box-shadow:0 0 10px rgba(0,255,0,0.3)}
+        .copy-btn.copied{background:#0f0;color:#000}
+        .input-area{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:6px}
+        .input-wrapper{width:100%;max-width:380px}
+        input, textarea{
+            width:100%;padding:12px 18px;font-size:clamp(15px,2vw,22px);
+            background:#050505;border:2px solid #00ff00;color:#00ff00;
+            text-align:center;letter-spacing:0.06em;border-radius:5px;
+            outline:none;font-family:inherit;caret-color:#00ff00;
+        }
+        textarea{text-align:left;resize:vertical;min-height:100px}
+        input:focus, textarea:focus{border-color:#0f0;box-shadow:0 0 18px rgba(0,255,0,0.2);background:#080808}
+        input.error-shake{animation:shake 0.5s ease;border-color:#f33!important;box-shadow:0 0 18px rgba(255,0,0,0.5)!important}
+        @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+        .error-msg{color:#f44;font-size:clamp(12px,1.6vw,15px);opacity:0;transition:opacity 0.3s;letter-spacing:0.04em}
+        .error-msg.show{opacity:1}
+
+        .boot-screen{width:100%;text-align:center}
+        .boot-line{font-size:clamp(13px,1.8vw,17px);color:#00ff00;margin:5px 0;letter-spacing:0.05em}
+        .btn-override{
+            display:inline-block;margin-top:18px;padding:12px 32px;
+            font-size:clamp(14px,1.8vw,18px);font-family:inherit;
+            letter-spacing:0.1em;color:#000;background:#00ff00;
+            border:none;border-radius:4px;cursor:pointer;font-weight:bold;
+            box-shadow:0 0 18px rgba(0,255,0,0.35);transition:all 0.3s;
+        }
+        .btn-override:hover{background:#0a0;box-shadow:0 0 30px rgba(0,255,0,0.6)}
+        .btn-override:active{transform:scale(0.95)}
+        .progress-wrap{width:100%;max-width:360px;margin:12px auto}
+        .progress-bg{width:100%;height:20px;background:#080808;border:2px solid #00ff00;border-radius:3px;overflow:hidden}
+        .progress-fill{height:100%;width:0%;background:#00ff00;transition:width 0.1s linear;box-shadow:0 0 8px rgba(0,255,0,0.4)}
+
+        .maze-wrapper{text-align:center}
+        .maze-title{font-size:clamp(16px,2.5vw,24px);letter-spacing:0.08em;margin-bottom:10px;text-shadow:0 0 8px rgba(0,255,0,0.5);color:#00ff00}
+        .maze-canvas{border:2px solid #00ff00;border-radius:4px;display:block;margin:0 auto;box-shadow:0 0 18px rgba(0,255,0,0.15);cursor:none;max-width:85vw}
+        .maze-hint{color:#00ff00;margin-top:10px;font-size:clamp(10px,1.3vw,13px);letter-spacing:0.04em}
+
+        .doc-wrapper{width:100%;max-width:750px;margin:0 auto;text-align:left;padding:10px 0 40px}
+        .doc-container{line-height:1.8;letter-spacing:0.04em;color:#00ff00;font-size:14px;white-space:pre-wrap;margin-bottom:30px}
+        .doc-container h2{text-align:center;color:#00ff00;letter-spacing:0.1em;margin-bottom:16px;font-size:18px}
+        .doc-container .highlight{color:#ff0;font-weight:bold}
+        .doc-divider{border:none;border-top:1px solid #0a0;margin:30px 0}
+
+        .mail-wrapper{width:100%;max-width:650px;margin:0 auto;text-align:left}
+        .mail-item{padding:12px 16px;border:1px solid #0a0;border-radius:6px;cursor:pointer;transition:all 0.3s;display:flex;align-items:center;gap:12px;margin-bottom:8px}
+        .mail-item:hover{background:rgba(0,255,0,0.03);border-color:#0f0}
+        .mail-dot{width:10px;height:10px;background:#f00;border-radius:50%;box-shadow:0 0 8px #f00;flex-shrink:0}
+        .mail-dot.gone{background:#333;box-shadow:none;animation:none}
+        .mail-from{color:#00ff00;font-weight:bold;letter-spacing:0.06em}
+        .mail-subject{color:#0a0;letter-spacing:0.04em}
+        .mail-view{width:100%;max-width:650px;margin:0 auto;text-align:left;line-height:1.8;letter-spacing:0.04em;color:#00ff00;font-size:14px}
+        .mail-view .back-btn{color:#0a0;cursor:pointer;margin-bottom:16px;font-size:12px;letter-spacing:0.06em}
+        .mail-view .back-btn:hover{color:#0f0}
+        .compose-btn{display:inline-block;margin-top:16px;padding:8px 18px;font-size:12px;font-family:inherit;letter-spacing:0.08em;color:#00ff00;background:transparent;border:1px solid #00ff00;border-radius:4px;cursor:pointer;transition:all 0.3s}
+        .compose-btn:hover{background:#00ff00;color:#000;box-shadow:0 0 10px rgba(0,255,0,0.3)}
+
+        .snake-wrapper{text-align:center}
+        .snake-canvas{border:2px solid #00ff00;border-radius:4px;display:block;margin:0 auto;box-shadow:0 0 18px rgba(0,255,0,0.15);background:#000}
+        .snake-score{color:#00ff00;font-size:clamp(14px,2vw,18px);letter-spacing:0.08em;margin-bottom:8px}
+
+        .dictaphone{max-width:420px;margin:0 auto;text-align:center;background:#050505;border:1px solid #0a0;border-radius:12px;padding:20px;box-shadow:0 0 25px rgba(0,0,0,0.8)}
+        .dictaphone .rec-title{font-size:13px;letter-spacing:0.1em;color:#00ff00;margin-bottom:14px}
+        .dictaphone audio{width:100%;filter:invert(1) hue-rotate(90deg) brightness(0.6);border-radius:6px}
+
+        .final-container{text-align:center}
+        .final-title{font-size:clamp(18px,3vw,28px);letter-spacing:0.12em;text-shadow:0 0 18px rgba(0,255,0,0.6);color:#00ff00}
+        .final-subtitle{color:#0a0;font-size:clamp(10px,1.3vw,13px);margin-top:12px;letter-spacing:0.05em}
+        .empty-screen{color:#00ff00;font-size:14px;letter-spacing:0.08em;text-align:center}
+        .empty-screen .blink-cursor{animation:blink 1s step-end infinite}
+        @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+        @media(max-width:600px){
+            .tab-btn{padding:10px 14px;font-size:12px}
+            .doc-container{font-size:11px}
+            .mail-item{font-size:11px}
+            .dictaphone{padding:12px}
+            .status-panel,.log-panel{display:none}
+            .content-area{padding:10px 15px}
+        }
+    </style>
+</head>
+<body>
+    <div class="scanlines"></div>
+    <div class="rec-dot"></div><div class="rec-label">REC</div>
+    <div class="sys-bar">root@hack-ass:~$</div>
+    <div class="status-panel">
+        <div class="status-row"><span class="status-dot green"></span> SYS ONLINE</div>
+        <div class="status-row"><span class="status-dot green"></span> NET 98ms</div>
+        <div class="status-row"><span class="status-dot green"></span> ENC AES-256</div>
+        <div class="status-row"><span class="status-dot yellow" id="fw-dot"></span> FW <span id="fw-status">ОЖИДАНИЕ</span></div>
+    </div>
+    <div class="log-panel" id="log-panel"></div>
+    <div class="overlay" id="overlay"></div>
+
+    <div class="tabs-bar" id="tabs-bar">
+        <button class="tab-btn active" data-tab="info">ИНФОРМАЦИЯ</button>
+        <button class="tab-btn" data-tab="mail">ПОЧТА <span class="badge" id="mail-badge"></span></button>
+        <button class="tab-btn" data-tab="snake">ЗМЕЙКА</button>
+        <button class="tab-btn" data-tab="hack">ВЗЛОМ</button>
+        <button class="tab-btn" data-tab="dictaphone">ДИКТОФОН</button>
+    </div>
+
+    <div class="content-area" id="content-area"></div>
+    <div id="matrix-zone"></div>
+
+    <script>
+        function matrixCol(side){
+            const c=document.createElement('div');c.className='matrix-col';
+            const chars=side==='left'?'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789':'$&/@?#*%!+-.';
+            let t='';for(let i=0;i<8+Math.random()*14;i++)t+=chars[Math.floor(Math.random()*chars.length)]+'<br>';
+            c.innerHTML=t;
+            if(side==='left')c.style.left=(2+Math.random()*8)+'%';
+            else c.style.right=(2+Math.random()*8)+'%';
+            c.style.animationDuration=(5+Math.random()*9)+'s';
+            c.style.opacity=(0.06+Math.random()*0.1);
+            document.getElementById('matrix-zone').appendChild(c);
+            setTimeout(()=>c.remove(),14000);
+        }
+        setInterval(()=>matrixCol('left'),1300);
+        setInterval(()=>matrixCol('right'),1000);
+        for(let i=0;i<5;i++){setTimeout(()=>matrixCol('left'),i*350);setTimeout(()=>matrixCol('right'),i*400)}
+
+        const logs=['> пакет принят','> маршрут стабилен','> ключ активен','> порт 443 OK','> handshake завершён','> буфер чист'];
+        (function loopLog(){
+            document.getElementById('log-panel').innerHTML='<div style="margin:3px 0">'+logs[Math.floor(Math.random()*logs.length)]+'</div>';
+            setTimeout(loopLog,1800+Math.random()*2200);
+        })();
+
+        const STAGES=[
+            {plea:'СЛЕД 1: IP-АДРЕС',cipher:'Фхучупур',answer:'протокол'},
+            {plea:'СЛЕД 2: СООБЩЕНИЕ',cipher:'11010001 10000010 11010000 10110101 11010001 10000000 11010000 10111100 11010000 10111000 11010000 10111101 11010000 10110000 11010000 10111011',answer:'терминал'},
+            {plea:'СЛЕД 3: ПЕРЕХВАТ',cipher:'---- .. ..-. .-. --- ...- .- -. .. .',answer:'шифрование'},
+            {type:'firewall',label:'ЛАБИРИНТ 1',mazeIndex:0},
+            {plea:'СЛЕД 4: ПАРОЛЬ',cipher:'/@ $ /? // &? $$/',answer:'пароль'},
+            {plea:'СЛЕД 5: ЛИЧНОСТЬ',cipher:'13 10 25 15 16 19 20 30',answer:'личность'},
+            {type:'firewall',label:'ЛАБИРИНТ 2',mazeIndex:1},
+            {plea:'ПОСЛЕДНИЙ СЛЕД',cipher:'адобовс',answer:'свобода'}
+        ];
+        const AUDIO_URL='https://www.dropbox.com/scl/fi/juqgyd8g70oxev9h1j59r/17489288759960-online-audio-converter.com.mp3?rlkey=gdvuob8zs9ya8875bq0zjtfp3&st=k1dkj9xl&dl=1';
+
+        const MAZES=[
+            {map:[[2,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[1,1,1,1,1,0,1,1,1,1,1,0,1,1,1],[0,0,0,0,0,0,1,0,0,0,0,0,1,0,0],[0,1,1,1,1,1,1,0,1,1,1,1,1,0,1],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,0,1,1,1,1,1,0,1,0,1],[0,0,0,0,0,0,1,0,0,0,0,0,1,0,0],[1,1,1,1,1,0,1,0,1,1,1,1,1,1,0],[0,0,0,0,0,0,0,0,1,0,0,0,0,0,0],[0,1,1,1,1,1,1,0,1,1,1,1,1,0,1],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,3]],cellSize:36},
+            {map:[[2,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[1,1,1,1,1,0,1,1,1,1,1,0,1,1,1],[0,0,0,0,0,0,1,0,0,0,0,0,1,0,0],[0,1,1,1,1,1,1,0,1,1,1,1,1,0,1],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[1,1,1,1,1,0,1,1,1,1,1,0,1,0,1],[0,0,0,0,0,0,1,0,0,0,0,0,1,0,0],[1,1,1,1,1,0,1,0,1,1,1,1,1,1,0],[0,0,0,0,0,0,0,0,1,0,0,0,0,0,0],[0,1,1,1,1,1,1,0,1,1,1,1,1,0,1],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,3]],cellSize:36}
+        ];
+
+        function normalize(str) {
+            return str.replace(/\s+/g, '').toLowerCase();
+        }
+
+        let hackStageIdx=0;
+        let mailRead=false;
+        let pelmenUsed=false;
+        let questComplete=false;
+        const contentArea=document.getElementById('content-area');
+        const tabsBar=document.getElementById('tabs-bar');
+
+        function switchTab(tabName){
+            document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+            const btn=document.querySelector(`[data-tab="${tabName}"]`);
+            if(btn)btn.classList.add('active');
+            contentArea.innerHTML='';
+            if(tabName==='info')renderInfo();
+            else if(tabName==='mail')renderMail();
+            else if(tabName==='snake')renderSnake();
+            else if(tabName==='hack'){
+                if(questComplete){showFinal()}else{renderHackLogin()}
+            }
+            else if(tabName==='dictaphone')renderDictaphone();
+            else renderEmpty();
+            contentArea.scrollTop=0;
+        }
+        document.addEventListener('click',function(e){
+            if(e.target.classList.contains('tab-btn')){
+                switchTab(e.target.dataset.tab);
+            }
+        });
+
+        function renderEmpty(){
+            contentArea.innerHTML=`<div class="empty-screen">TERMINAL READY<br><span class="blink-cursor">█</span></div>`;
+        }
+
+        function renderInfo(){
+            contentArea.innerHTML=`
+                <div class="doc-wrapper">
+                    <div class="doc-container">
+<h2>ОТЧЁТ № 88-12/К</h2>
+ТЕМА: ИССЛЕДОВАНИЕ ФЕНОМЕНА «ЗАКУЛИСЬЕ»
+АВТОР: ПРОФЕССОР Е.А. ТЁМНЫЙ
+
+Настоящий отчёт содержит результаты многолетнего
+изучения аномальной цифровой зоны, получившей
+название «Закулисье». Данная зона была впервые
+зафиксирована мной в 2019 году при анализе
+ошибочных URL-адресов на заброшенных имиджбордах.
+
+Для проникновения использовался терминал
+с протоколом AES-256. Закулисье имеет несколько
+уровней глубины. Первый — «Серый слой».
+Второй — «Теневой слой», требующий специальных
+учётных данных.
+
+При расшифровке одного из сообщений были
+получены идентификаторы:
+
+   ИМЯ ПОЛЬЗОВАТЕЛЯ: <span class="highlight">ТЕНЬ</span>
+   КОД ДОСТУПА: <span class="highlight">88-19-44-07</span>
+
+Предположительно, эти данные принадлежат
+одному из операторов Закулисья.
+
+Закулисье не является безопасной средой.
+Зафиксированы случаи потери данных.
+Минимальный состав группы — 3 человека.
+
+КОНЕЦ ОТЧЁТА
+                    </div>
+                    <hr class="doc-divider">
+                    <div class="doc-container">
+<h2>ПИСЬМО СОТРУДНИКА #47</h2>
+СТАТУС: НЕ ОТПРАВЛЕНО
+
+Я не знаю, кто это прочитает. Я работаю
+в лаборатории «Восток» три года. Мы исследуем
+Закулисье. Теперь всё пошло не так.
+
+Профессор Тёмный пропал. Он ВОШЁЛ в Закулисье.
+И не вернулся. Лаборатория закрыта. Нас не
+выпускают. Я видел людей в чёрных костюмах.
+
+Если вы читаете это — помогите.
+Мои старые учётные данные:
+
+   ЛОГИН: <span class="highlight">КРУТОЙ ПЕЛЬМЕШЕК</span>
+   ПАРОЛЬ: <span class="highlight">ПАРОЛЬ</span>
+
+Да, это глупый пароль. Не смейтесь.
+Мне страшно.
+
+Найдите файл «ПРОТОКОЛ 12».
+Если увидите профессора — передайте
+что я жду.
+
+СООБЩЕНИЕ НЕ ОТПРАВЛЕНО
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderMail(){
+            document.getElementById('mail-badge').style.display=(!mailRead||pelmenUsed||questComplete)?'inline-block':'none';
+            let mailHTML=`<div class="mail-wrapper">`;
+
+            if(!questComplete){
+                mailHTML+=`
+                    <div class="mail-item" onclick="showMail(0)">
+                        <span class="mail-dot${mailRead&&!pelmenUsed?' gone':''}"></span>
+                        <span class="mail-from">АНОНИМ</span>
+                        <span class="mail-subject">Я знаю кто за этим стоит</span>
+                    </div>`;
+            }
+            if(pelmenUsed){
+                mailHTML+=`
+                    <div class="mail-item" onclick="showMail(1)">
+                        <span class="mail-dot${questComplete?' gone':''}"></span>
+                        <span class="mail-from">СИСТЕМА</span>
+                        <span class="mail-subject">⚠ ОБНАРУЖЕН ВХОД ПО ЗАПАСНОМУ КЛЮЧУ</span>
+                    </div>`;
+            }
+            if(questComplete){
+                mailHTML+=`
+                    <div class="mail-item" onclick="showMail(2)">
+                        <span class="mail-dot"></span>
+                        <span class="mail-from">ШТАБ</span>
+                        <span class="mail-subject">МИССИЯ ВЫПОЛНЕНА</span>
+                    </div>`;
+            }
+            mailHTML+=`<button class="compose-btn" onclick="composeMail()">✎ НАПИСАТЬ ПИСЬМО</button></div>`;
+            contentArea.innerHTML=mailHTML;
+        }
+
+        function showMail(idx){
+            const mails=[
+                {from:'АНОНИМ',subject:'Я знаю кто за этим стоит',body:'Слушай внимательно. У меня мало времени.\n\nТы ищешь X0R? Он бывший админ закрытого\nфорума «НУЛЕВОЙ СЛЕД». Чтобы добраться\nдо него — иди во ВЗЛОМ.\n\nКлючи спрятаны в документах.\nИщи во вкладке ИНФОРМАЦИЯ.\n\nЕсли найдёшь нестандартный путь —\nполучишь бонус. Но это не точно.\n\nВ диктофоне есть запись. Прослушай.\n\nУдачи. Удали письмо. Они следят.'},
+                {from:'СИСТЕМА',subject:'⚠ ОБНАРУЖЕН ВХОД ПО ЗАПАСНОМУ КЛЮЧУ',body:'Ну ты даёшь.\n\nРеально ввёл «КРУТОЙ ПЕЛЬМЕШЕК»?\nСотрудник #47 был тем ещё кулинаром.\n\nЛадно, доступ открыт. Но знай —\nгде-то в Закулисье профессор Тёмный\nсейчас смеётся.\n\nА вообще... когда стрим по панельке?\n\n🥟🥟🥟'},
+                {from:'ШТАБ',subject:'МИССИЯ ВЫПОЛНЕНА',body:'Миссия выполнена.\n\nМы получили данные.\n\nМожете продолжить стрим.\n\nХорошей трансляции.'}
+            ];
+            if(idx===0)mailRead=true;
+            const m=mails[idx];
+            contentArea.innerHTML=`
+                <div class="mail-view">
+                    <div class="back-btn" onclick="renderMail()">← НАЗАД</div>
+                    <p><b>ОТ:</b> ${m.from}</p>
+                    <p><b>ТЕМА:</b> ${m.subject}</p>
+                    <hr style="border-color:#0a0;margin:10px 0">
+                    <p style="white-space:pre-wrap">${m.body}</p>
+                </div>
+            `;
+            contentArea.scrollTop=0;
+        }
+
+        function composeMail(){
+            contentArea.innerHTML=`
+                <div class="mail-view">
+                    <div class="back-btn" onclick="renderMail()">← НАЗАД</div>
+                    <p style="color:#00ff00;font-size:16px;margin-bottom:12px;"><b>НОВОЕ ПИСЬМО</b></p>
+                    <textarea id="compose-body" placeholder="ВСТАВИТЬ текст..."></textarea>
+                    <br><br>
+                    <button class="copy-btn" onclick="document.getElementById('compose-body').value='';alert('ОТПРАВЛЕНО')">ОТПРАВИТЬ</button>
+                </div>
+            `;
+        }
+
+        let snakeInterval=null;
+        function renderSnake(){
+            if(snakeInterval)clearInterval(snakeInterval);
+            contentArea.innerHTML=`
+                <div class="snake-wrapper">
+                    <div class="snake-score" id="snake-score">СЧЁТ: 0</div>
+                    <canvas class="snake-canvas" id="snake-canvas" width="400" height="400"></canvas>
+                    <div class="maze-hint">Стрелки для управления. Собери еду.</div>
+                </div>
+            `;
+            startSnake();
+        }
+        function startSnake(){
+            const canvas=document.getElementById('snake-canvas');
+            if(!canvas)return;
+            const ctx=canvas.getContext('2d');
+            const scoreEl=document.getElementById('snake-score');
+            const grid=20;let snake=[{x:200,y:200}],dir={x:grid,y:0},food={x:0,y:0},score=0;
+            function placeFood(){
+                food.x=Math.floor(Math.random()*(canvas.width/grid))*grid;
+                food.y=Math.floor(Math.random()*(canvas.height/grid))*grid;
+                if(snake.some(s=>s.x===food.x&&s.y===food.y))placeFood();
+            }
+            placeFood();
+            const keyHandler = function(e){
+                if(e.key==='ArrowUp'&&dir.y===0){dir={x:0,y:-grid};e.preventDefault()}
+                if(e.key==='ArrowDown'&&dir.y===0){dir={x:0,y:grid};e.preventDefault()}
+                if(e.key==='ArrowLeft'&&dir.x===0){dir={x:-grid,y:0};e.preventDefault()}
+                if(e.key==='ArrowRight'&&dir.x===0){dir={x:grid,y:0};e.preventDefault()}
+            };
+            document.addEventListener('keydown', keyHandler);
+            snakeInterval=setInterval(()=>{
+                const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+                if(head.x<0||head.x>=canvas.width||head.y<0||head.y>=canvas.height||snake.some(s=>s.x===head.x&&s.y===head.y)){
+                    clearInterval(snakeInterval);
+                    document.removeEventListener('keydown', keyHandler);
+                    ctx.fillStyle='#f00';ctx.font='24px monospace';
+                    ctx.fillText('КОНЕЦ',140,200);ctx.fillText('СЧЁТ: '+score,140,240);
+                    return;
+                }
+                snake.unshift(head);
+                if(head.x===food.x&&head.y===food.y){score+=10;scoreEl.textContent='СЧЁТ: '+score;placeFood()}
+                else{snake.pop()}
+                ctx.clearRect(0,0,canvas.width,canvas.height);
+                ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
+                ctx.fillStyle='#0f0';snake.forEach(s=>ctx.fillRect(s.x+1,s.y+1,grid-2,grid-2));
+                ctx.fillStyle='#ff0';ctx.fillRect(food.x+1,food.y+1,grid-2,grid-2);
+            },180);
+        }
+
+        function renderDictaphone(){
+            contentArea.innerHTML=`
+                <div class="dictaphone">
+                    <div class="rec-title">● ЗАПИСЬ #47 — 14.07.2026</div>
+                    <audio controls src="${AUDIO_URL}"></audio>
+                    <div style="color:#0a0;font-size:11px;margin-top:10px;letter-spacing:0.04em;">ДЛИТЕЛЬНОСТЬ: НЕИЗВЕСТНО | ИСТОЧНИК: ЗАКУЛИСЬЕ</div>
+                </div>
+            `;
+        }
+
+        function renderHackLogin(){
+            if(questComplete){showFinal();return}
+            contentArea.innerHTML=`
+                <div class="boot-screen" style="width:100%;">
+                    <div class="boot-line">ДОСТУП К ЯДРУ</div>
+                    <div class="boot-line" style="margin-top:12px;">ЛОГИН:</div>
+                    <input type="text" id="hack-login" style="width:260px;margin:8px auto;display:block;" placeholder="Введи логин">
+                    <div class="boot-line" style="margin-top:8px;">ПАРОЛЬ:</div>
+                    <input type="text" id="hack-pw" style="width:260px;margin:8px auto;display:block;" placeholder="Введи пароль">
+                    <button class="btn-override" onclick="checkHackLogin()">ВОЙТИ</button>
+                    <div class="error-msg" id="hack-err" style="margin-top:10px;">❌ НЕВЕРНЫЕ ДАННЫЕ</div>
+                </div>
+            `;
+        }
+        function checkHackLogin(){
+            const login=normalize(document.getElementById('hack-login').value);
+            const pw=normalize(document.getElementById('hack-pw').value);
+            const err=document.getElementById('hack-err');
+            if(login==='тень'&&pw==='88194407'){
+                err.classList.remove('show');
+                hackStageIdx=0;
+                renderHackStage();
+            }else if(login==='крутойпельмешек'&&pw==='пароль'){
+                err.classList.remove('show');
+                pelmenUsed=true;
+                mailRead=false;
+                hackStageIdx=0;
+                renderHackStage();
+            }else{
+                err.classList.add('show');
+                setTimeout(()=>err.classList.remove('show'),2000);
+            }
+        }
+
+        function renderHackStage(){
+            if(hackStageIdx>=STAGES.length){questComplete=true;showFinal();return}
+            const s=STAGES[hackStageIdx];
+            if(s.type==='firewall'){showFirewall(s);return}
+            contentArea.innerHTML=`
+                <div style="text-align:center;width:100%;">
+                    <div class="plea">${s.plea}</div>
+                    <div class="cipher-wrapper">
+                        <div class="cipher" id="cipher-text">${s.cipher}</div>
+                        <button class="copy-btn" id="copy-btn">📋 КОПИРОВАТЬ</button>
+                    </div>
+                    <div class="input-area">
+                        <div class="input-wrapper"><input type="text" id="user-input" placeholder="Введи ответ..." autocomplete="off" autofocus></div>
+                        <div class="error-msg" id="error-msg">❌ Неверно</div>
+                    </div>
+                </div>
+            `;
+            const inp=document.getElementById('user-input');
+            const err=document.getElementById('error-msg');
+            document.getElementById('copy-btn').addEventListener('click',()=>{
+                navigator.clipboard.writeText(s.cipher).then(()=>{
+                    const b=document.getElementById('copy-btn');
+                    b.textContent='✓ СКОПИРОВАНО';b.classList.add('copied');
+                    setTimeout(()=>{b.textContent='📋 КОПИРОВАТЬ';b.classList.remove('copied')},1800);
+                }).catch(()=>{});
+            });
+            inp.addEventListener('keydown',(e)=>{
+                if(e.key==='Enter'){
+                    if(normalize(inp.value)===s.answer){hackStageIdx++;miniLoading(()=>renderHackStage())}
+                    else if(inp.value.trim().length>0){
+                        inp.classList.add('error-shake');err.classList.add('show');inp.value='';
+                        setTimeout(()=>{inp.classList.remove('error-shake');err.classList.remove('show')},700);
+                    }
+                }
+            });
+            setTimeout(()=>inp.focus(),150);
+        }
+
+        function miniLoading(cb){
+            contentArea.innerHTML=`<div class="boot-screen" style="width:100%;"><div class="boot-line">ПЕРЕХОД...</div><div class="progress-wrap"><div class="progress-bg"><div class="progress-fill" id="ml-fill"></div></div></div></div>`;
+            let p=0;const f=document.getElementById('ml-fill');
+            const t=setInterval(()=>{p+=Math.random()*22+14;if(p>=100){p=100;clearInterval(t);f.style.width='100%';setTimeout(cb,400)}else f.style.width=p+'%'},100);
+        }
+
+        function showFirewall(stage){
+            document.getElementById('fw-dot').className='status-dot yellow';document.getElementById('fw-status').textContent='БЛОК';
+            contentArea.innerHTML=`<div class="boot-screen" style="width:100%;" id="fw-area"><div class="boot-line">ЗАГРУЗКА...</div><div class="progress-wrap"><div class="progress-bg"><div class="progress-fill" id="fw-fill"></div></div><div class="boot-line" id="fw-pct">0%</div></div></div>`;
+            let p=0;const f=document.getElementById('fw-fill'),pct=document.getElementById('fw-pct'),area=document.getElementById('fw-area');
+            const t=setInterval(()=>{
+                p+=Math.random()*8+3;
+                if(p>=75){p=75;clearInterval(t);f.style.width='75%';pct.textContent='75%';
+                    area.innerHTML+=`<div class="boot-line" style="color:#f44;margin-top:10px;">ФАЙРВОЛ БЛОКИРУЕТ ДОСТУП</div><button class="btn-override" id="btn-override">ОБОЙТИ СИСТЕМУ</button>`;
+                    document.getElementById('btn-override').addEventListener('click',()=>startMaze(stage));
+                }else{f.style.width=p+'%';pct.textContent=Math.floor(p)+'%'}
+            },180);
+        }
+
+        function startMaze(stage){
+            const m=MAZES[stage.mazeIndex],rows=m.map.length,cols=m.map[0].length,cs=m.cellSize,w=cols*cs,h=rows*cs;
+            contentArea.innerHTML=`<div class="maze-wrapper"><div class="maze-title">${stage.label}</div><canvas class="maze-canvas" id="maze-canvas" width="${w}" height="${h}"></canvas><div class="maze-hint">Веди мышкой. Коснулся стены — назад.</div></div>`;
+            const canvas=document.getElementById('maze-canvas'),ctx=canvas.getContext('2d');
+            let sx,sy,fx,fy;
+            for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+                if(m.map[r][c]===2){sx=c*cs+cs/2;sy=r*cs+cs/2}
+                if(m.map[r][c]===3){fx=c*cs+cs/2;fy=r*cs+cs/2}
+            }
+            let px=sx,py=sy,di=0;const total=rows*cols,drawn=new Set();
+            function drawCell(){
+                if(di>=total){drawMaze();drawPlayer();canvas.addEventListener('mousemove',onMove);return}
+                const r=Math.floor(di/cols),c=di%cols;drawn.add(`${r},${c}`);drawPartial();di++;setTimeout(drawCell,18);
+            }
+            function drawPartial(){
+                ctx.clearRect(0,0,w,h);ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+                for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+                    if(!drawn.has(`${r},${c}`))continue;
+                    const v=m.map[r][c],x=c*cs,y=r*cs;
+                    if(v===1){ctx.fillStyle='#0a0';ctx.fillRect(x+1,y+1,cs-2,cs-2)}
+                    else if(v===2){ctx.fillStyle='#000';ctx.fillRect(x,y,cs,cs);ctx.fillStyle='#0f0';ctx.beginPath();ctx.arc(x+cs/2,y+cs/2,cs/3,0,Math.PI*2);ctx.fill()}
+                    else if(v===3){ctx.fillStyle='#000';ctx.fillRect(x,y,cs,cs);ctx.fillStyle='#ff0';ctx.beginPath();ctx.arc(x+cs/2,y+cs/2,cs/3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#000';ctx.beginPath();ctx.arc(x+cs/2,y+cs/2,cs/5,0,Math.PI*2);ctx.fill()}
+                }
+            }
+            function drawMaze(){
+                ctx.clearRect(0,0,w,h);ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+                for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+                    const v=m.map[r][c],x=c*cs,y=r*cs;
+                    if(v===1){ctx.fillStyle='#0a0';ctx.fillRect(x+1,y+1,cs-2,cs-2)}
+                    else if(v===2){ctx.fillStyle='#000';ctx.fillRect(x,y,cs,cs);ctx.fillStyle='#0f0';ctx.beginPath();ctx.arc(x+cs/2,y+cs/2,cs/3,0,Math.PI*2);ctx.fill()}
+                    else if(v===3){ctx.fillStyle='#000';ctx.fillRect(x,y,cs,cs);ctx.fillStyle='#ff0';ctx.beginPath();ctx.arc(x+cs/2,y+cs/2,cs/3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#000';ctx.beginPath();ctx.arc(x+cs/2,y+cs/2,cs/5,0,Math.PI*2);ctx.fill()}
+                }
+            }
+            function drawPlayer(){
+                drawMaze();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,cs/3.5,0,Math.PI*2);ctx.fill();
+                ctx.fillStyle='#000';ctx.beginPath();ctx.arc(px,py,cs/7,0,Math.PI*2);ctx.fill();
+            }
+            function onMove(e){
+                const rect=canvas.getBoundingClientRect();
+                const mx=(e.clientX-rect.left)*(w/rect.width),my=(e.clientY-rect.top)*(h/rect.height);
+                const c=Math.floor(mx/cs),r=Math.floor(my/cs);
+                if(r<0||r>=rows||c<0||c>=cols)return;
+                if(m.map[r][c]===1){px=sx;py=sy;drawPlayer();return}
+                px=mx;py=my;drawPlayer();
+                if(Math.hypot(px-fx,py-fy)<cs*0.7){
+                    canvas.removeEventListener('mousemove',onMove);
+                    document.getElementById('fw-dot').className='status-dot green';document.getElementById('fw-status').textContent='OK';
+                    hackStageIdx++;setTimeout(()=>miniLoading(()=>renderHackStage()),500);
+                }
+            }
+            drawCell();
+        }
+
+        function showFinal(){
+            document.getElementById('fw-dot').className='status-dot green';document.getElementById('fw-status').textContent='OK';
+            contentArea.innerHTML=`
+                <div class="final-container" style="width:100%;">
+                    <div class="final-title">СИСТЕМА БЫЛА ВЗЛОМАНА</div>
+                    <div class="final-subtitle">ПРОВЕРЬТЕ ПОЧТУ ДЛЯ ДАЛЬНЕЙШИХ УКАЗАНИЙ</div>
+                </div>
+            `;
+        }
+
+        function bootSequence(){
+            contentArea.innerHTML=`<div class="boot-screen" style="width:100%;" id="boot-area">
+                <div class="boot-line">HACK ASS.EXE</div>
+                <div class="boot-line" style="margin-top:20px;">ЛОГИН:</div>
+                <input type="text" id="boot-login" style="width:220px;margin:8px auto;display:block;" placeholder="Введи логин">
+                <div class="boot-line" style="margin-top:8px;">ПАРОЛЬ:</div>
+                <input type="text" id="boot-pw" style="width:220px;margin:8px auto;display:block;" placeholder="Введи пароль">
+                <button class="btn-override" onclick="checkBootLogin()">ВОЙТИ</button>
+                <div class="error-msg" id="boot-err" style="margin-top:10px;">❌ НЕВЕРНЫЙ ЛОГИН ИЛИ ПАРОЛЬ</div>
+            </div>`;
+        }
+        function checkBootLogin(){
+            const login=normalize(document.getElementById('boot-login').value);
+            const pw=normalize(document.getElementById('boot-pw').value);
+            const err=document.getElementById('boot-err');
+            if(login==='фен'&&pw==='54270077'){
+                err.classList.remove('show');
+                document.getElementById('boot-area').innerHTML+=`<div class="boot-line" style="color:#0f0;margin-top:14px;">ДОСТУП РАЗРЕШЁН</div>`;
+                setTimeout(()=>loadBar(document.getElementById('boot-area')),600);
+            }else{
+                err.classList.add('show');
+                setTimeout(()=>err.classList.remove('show'),2000);
+            }
+        }
+        function loadBar(b){
+            b.innerHTML+=`<div class="progress-wrap" style="margin-top:14px"><div class="progress-bg"><div class="progress-fill" id="boot-fill"></div></div><div class="boot-line" id="boot-pct">0%</div></div>`;
+            let p=0;const f=document.getElementById('boot-fill'),pct=document.getElementById('boot-pct');
+            const t=setInterval(()=>{
+                p+=Math.random()*14+5;
+                if(p>=100){p=100;clearInterval(t);f.style.width='100%';pct.textContent='100%';
+                    b.innerHTML+=`<div class="boot-line" style="color:#0f0;margin-top:6px;">КОНСОЛЬ ЗАПУЩЕНА</div>`;
+                    setTimeout(()=>{tabsBar.style.display='flex';contentArea.classList.add('has-tabs');switchTab('empty')},900);
+                }else{f.style.width=p+'%';pct.textContent=Math.floor(p)+'%'}
+            },220);
+        }
+
+        bootSequence();
+        console.log("%c🔍 HACK ASS.EXE v2.7","color:#0f0;font-size:14px;");
+    </script>
+</body>
+</html>
+```
